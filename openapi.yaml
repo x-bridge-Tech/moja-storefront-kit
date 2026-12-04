@@ -1,0 +1,1451 @@
+openapi: 3.1.0
+info:
+  title: Moja storefront API
+  version: 0.1.0-draft
+  description: Source-derived client contract; not production-certified. Raw successful
+    responses, not client wrapper discriminators. Unverified response shapes intentionally
+    open. Canonical client request values only.
+servers:
+- url: https://control.usereli.tech
+  description: Current web client default; verify routing before use
+- url: https://control.usereli.tech/api
+  description: Global prefix variant; verify deployment before use
+paths:
+  /v1/public/store/{slug}:
+    get:
+      operationId: getStore
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: &id002
+          type: string
+      - name: page
+        in: query
+        schema: &id001
+          type: integer
+      - name: limit
+        in: query
+        schema: *id001
+      - name: q
+        in: query
+        schema: *id002
+      - name: category
+        in: query
+        schema: *id002
+      - name: sort
+        in: query
+        schema: &id003
+          type: string
+          enum:
+          - newest
+          - price_asc
+          - price_desc
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalogue'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/products/{handle}:
+    get:
+      operationId: getProduct
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: handle
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProductDetail'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/categories:
+    get:
+      operationId: getCategories
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  categories:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Category'
+                required:
+                - categories
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/collections:
+    get:
+      operationId: getCollections
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Collection'
+                required:
+                - collections
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/collections/{handle}:
+    get:
+      operationId: getCollection
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: handle
+        in: path
+        required: true
+        schema: *id002
+      - name: category
+        in: query
+        schema: *id002
+      - name: sort
+        in: query
+        schema: *id003
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionDetail'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/home-collections:
+    get:
+      operationId: getHomeCollections
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: placement
+        in: query
+        schema:
+          type: string
+          enum:
+          - tile
+          - row
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  collections:
+                    anyOf:
+                    - type: array
+                      items:
+                        $ref: '#/components/schemas/HomeRow'
+                    - type: array
+                      items:
+                        $ref: '#/components/schemas/HomeTile'
+                required:
+                - collections
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/home-row-categories:
+    get:
+      operationId: getHomeRowCategories
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  collections:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/HomeRow'
+                required:
+                - collections
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/quote:
+    post:
+      operationId: quote
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quote'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuoteRequest'
+  /v1/public/store/{slug}/preview-discount:
+    post:
+      operationId: previewDiscount
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Discount'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiscountRequest'
+  /v1/public/store/{slug}/orders:
+    post:
+      operationId: placeOrder
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacedOrder'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+  /v1/public/store/{slug}/prepare-checkout:
+    post:
+      operationId: prepareCheckout
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PreparedCart'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+  /v1/public/store/{slug}/initiate-cart-payment:
+    post:
+      operationId: initiateCartPayment
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentRequest'
+  /v1/public/store/{slug}/orders/{orderId}/pay-now:
+    post:
+      operationId: payNow
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAttempt'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayNowRequest'
+  /v1/public/store/{slug}/payment-attempts/{attemptId}:
+    get:
+      operationId: getAttemptStatus
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: attemptId
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptStatus'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/orders/{orderId}:
+    get:
+      operationId: getOrder
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: orderId
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderTracking'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/auth/phone-register/send-otp:
+    post:
+      operationId: sendRegistrationOtp
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Phone'
+  /v1/public/store/{slug}/auth/phone-register/verify-and-create:
+    post:
+      operationId: registerPhone
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneSignup'
+  /v1/public/store/{slug}/auth/phone-login:
+    post:
+      operationId: loginPhone
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhoneLogin'
+  /v1/public/store/{slug}/auth/email-register:
+    post:
+      operationId: registerEmail
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailSignup'
+  /v1/public/store/{slug}/auth/email-login:
+    post:
+      operationId: loginEmail
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Token'
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailLogin'
+  /v1/public/store/{slug}/auth/phone-reset-password/send-otp:
+    post:
+      operationId: sendResetOtp
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Phone'
+  /v1/public/store/{slug}/auth/phone-reset-password/verify-and-reset:
+    post:
+      operationId: resetPassword
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Reset'
+  /v1/public/store/{slug}/customers/me:
+    get:
+      operationId: getCustomer
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security:
+      - customerBearer: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customer:
+                    $ref: '#/components/schemas/Customer'
+                required:
+                - customer
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: updateCustomer
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      security:
+      - customerBearer: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema: {}
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileUpdate'
+  /v1/public/store/{slug}/customers/me/orders:
+    get:
+      operationId: getCustomerOrders
+      parameters:
+      - name: slug
+        in: path
+        required: true
+        schema: *id002
+      - name: limit
+        in: query
+        schema: *id001
+      - name: offset
+        in: query
+        schema: *id001
+      security:
+      - customerBearer: []
+      responses:
+        2XX:
+          description: Successful response; exact status may differ by deployment
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  orders:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CustomerOrder'
+                required:
+                - orders
+        default:
+          description: Error; shape may vary
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  schemas:
+    Item:
+      type: object
+      properties:
+        variantId: *id002
+        quantity:
+          type: integer
+          minimum: 1
+      required:
+      - variantId
+      - quantity
+    QuoteRequest:
+      type: object
+      properties:
+        items: &id005
+          type: array
+          items:
+            $ref: '#/components/schemas/Item'
+        deliveryMode: &id006
+          type: string
+          enum:
+          - bolt
+          - manual
+          - pickup
+          - none
+        deliveryLat: &id004
+          type: number
+        deliveryLng: *id004
+      required:
+      - items
+      - deliveryMode
+    CheckoutRequest:
+      type: object
+      properties:
+        items: *id005
+        deliveryMode: *id006
+        deliveryLat: *id004
+        deliveryLng: *id004
+        customerName: *id002
+        customerPhone: *id002
+        customerEmail: *id002
+        deliveryAddress: *id002
+        promoCode: *id002
+      required:
+      - items
+      - deliveryMode
+      - customerName
+      - customerPhone
+    OrderRequest:
+      type: object
+      properties:
+        items: *id005
+        deliveryMode: *id006
+        deliveryLat: *id004
+        deliveryLng: *id004
+        customerName: *id002
+        customerPhone: *id002
+        customerEmail: *id002
+        deliveryAddress: *id002
+        promoCode: *id002
+        paymentMode:
+          type: string
+          enum:
+          - mobile_money
+          - card
+          - pay_on_delivery
+      required:
+      - items
+      - deliveryMode
+      - customerName
+      - customerPhone
+      - paymentMode
+    DiscountRequest:
+      type: object
+      properties:
+        items: *id005
+        promoCode: *id002
+      required:
+      - items
+      - promoCode
+    PaymentRequest:
+      type: object
+      properties:
+        cartId: *id002
+        phone: *id002
+        paymentMethod:
+          type: string
+          enum:
+          - mobile_money
+          - card
+      required:
+      - cartId
+      - phone
+      - paymentMethod
+    PayNowRequest:
+      type: object
+      properties:
+        phone: *id002
+    Quote:
+      type: object
+      properties:
+        subtotal: *id004
+        deliveryCost: *id004
+        total: *id004
+        currency: *id002
+        missingVariantIds:
+          type: array
+          items: *id002
+        deliveryAvailable: &id007
+          type: boolean
+        deliveryUnavailableReason:
+          type: string
+          enum:
+          - out_of_zone
+          - bolt_unreachable
+      required:
+      - subtotal
+      - deliveryCost
+      - total
+      - currency
+    Discount:
+      type: object
+      properties:
+        valid: *id007
+        discount: *id004
+        currency:
+          type:
+          - string
+          - 'null'
+        message: *id002
+      required:
+      - valid
+      - discount
+      - currency
+    PreparedCart:
+      type: object
+      properties:
+        cartId: *id002
+        cartTotal: *id004
+        currency: *id002
+      required:
+      - cartId
+      - cartTotal
+      - currency
+    PaymentAttempt:
+      type: object
+      properties:
+        attemptId: *id002
+        redirectUrl: *id002
+      required:
+      - attemptId
+    AttemptStatus:
+      type: object
+      properties:
+        attemptId: *id002
+        status:
+          type: string
+          enum:
+          - PENDING
+          - SUCCESS
+          - FAILED
+        captureStatus: *id002
+        orderId: *id002
+      required:
+      - attemptId
+      - status
+    PlacedOrder:
+      type: object
+      properties:
+        orderId: *id002
+        displayId: *id002
+        trackingUrl: *id002
+        paymentLinkUrl: *id002
+      required:
+      - orderId
+      - displayId
+    Error:
+      type: object
+      properties:
+        code: *id002
+        message:
+          oneOf:
+          - *id002
+          - type: array
+            items: *id002
+        details:
+          type: object
+        statusCode: *id001
+    Variant:
+      type: object
+      properties:
+        id: *id002
+        title: *id002
+        calculated_price:
+          anyOf:
+          - type: object
+            properties:
+              calculated_amount: *id004
+            required:
+            - calculated_amount
+          - type: 'null'
+        prices:
+          type: array
+          items:
+            type: object
+            properties:
+              amount: *id004
+              currency_code: *id002
+            required:
+            - amount
+            - currency_code
+        inventory_quantity: *id004
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              option:
+                type: object
+                properties:
+                  title: *id002
+              value: *id002
+            required:
+            - value
+      required:
+      - id
+      - title
+    Product:
+      type: object
+      properties:
+        id: *id002
+        title: *id002
+        status: *id002
+        subtitle: &id008
+          type:
+          - string
+          - 'null'
+        description: *id008
+        thumbnail: *id008
+        handle: *id008
+        variants:
+          type: array
+          items:
+            $ref: '#/components/schemas/Variant'
+        images:
+          type: array
+          items:
+            type: object
+            properties:
+              url: *id002
+            required:
+            - url
+        imageColors:
+          type:
+          - string
+          - object
+          - 'null'
+        categories:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *id002
+              name: *id002
+            required:
+            - id
+            - name
+        options:
+          type: array
+          items:
+            type: object
+            properties:
+              title: *id002
+              values:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    value: *id002
+                  required:
+                  - value
+            required:
+            - title
+            - values
+      required:
+      - id
+      - title
+      - status
+      - variants
+    PaymentOptions:
+      type: object
+      properties:
+        canPayMobileMoney: *id007
+        canPayCard: *id007
+        canPayOnDelivery: *id007
+        canPayNow: *id007
+        reasons:
+          type: array
+          items: *id002
+      required:
+      - canPayMobileMoney
+      - canPayCard
+      - canPayOnDelivery
+      - canPayNow
+      - reasons
+    DeliverySettings:
+      type: object
+      properties:
+        enableBolt: *id007
+        enableManualDelivery: *id007
+        flatRateFee:
+          type:
+          - number
+          - 'null'
+        enablePickup: *id007
+        pickupAddress: *id002
+        pickupLat:
+          type:
+          - number
+          - 'null'
+        pickupLng:
+          type:
+          - number
+          - 'null'
+        acceptCashOnDelivery:
+          type:
+          - boolean
+          - 'null'
+        acceptCard:
+          type:
+          - boolean
+          - 'null'
+    Store:
+      type: object
+      properties:
+        businessName: *id002
+        logoUrl: *id008
+        slug: *id002
+        baseCurrency: *id008
+        isCurrentlyOpen: *id007
+        acceptsOrdersWhenClosed: *id007
+        paymentOptions: &id009
+          $ref: '#/components/schemas/PaymentOptions'
+        whatsappContactNumber: *id008
+        openingHours: &id010
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              open: *id007
+              openTime: *id002
+              closeTime: *id002
+            required:
+            - open
+            - openTime
+            - closeTime
+        deliverySettings:
+          $ref: '#/components/schemas/DeliverySettings'
+        showLogoOnLogin: *id007
+        theme: {}
+        collectionMetadata:
+          type: array
+          items:
+            type: object
+        storefrontBanners:
+          type: array
+          items:
+            type: object
+      required:
+      - businessName
+      - slug
+      - baseCurrency
+      - isCurrentlyOpen
+      - deliverySettings
+      - openingHours
+    Catalogue:
+      type: object
+      properties:
+        store:
+          $ref: '#/components/schemas/Store'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        total: *id004
+      required:
+      - store
+      - products
+      - total
+    ProductDetail:
+      type: object
+      properties:
+        product:
+          $ref: '#/components/schemas/Product'
+        store:
+          type: object
+          properties:
+            businessName: *id002
+            logoUrl: *id008
+            slug: *id002
+            baseCurrency: *id008
+            isCurrentlyOpen: *id007
+            acceptsOrdersWhenClosed: *id007
+            paymentOptions: *id009
+            whatsappContactNumber: *id008
+            openingHours: *id010
+          required:
+          - businessName
+          - slug
+          - baseCurrency
+          - isCurrentlyOpen
+      required:
+      - product
+      - store
+    Category:
+      type: object
+      properties:
+        id: *id002
+        name: *id002
+        handle: *id002
+        parentCategoryId: *id008
+        children:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *id002
+              name: *id002
+              handle: *id002
+            required:
+            - id
+            - name
+            - handle
+      required:
+      - id
+      - name
+      - handle
+    Collection:
+      type: object
+      properties:
+        id: *id002
+        title: *id002
+        handle: *id002
+      required:
+      - id
+      - title
+      - handle
+    CollectionDetail:
+      type: object
+      properties:
+        collection:
+          $ref: '#/components/schemas/Collection'
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+        total: *id004
+        availableCategories:
+          type: array
+          items:
+            $ref: '#/components/schemas/Category'
+      required:
+      - collection
+      - products
+      - total
+    HomeRow:
+      type: object
+      properties:
+        id: *id002
+        title: *id002
+        handle: *id002
+        label: *id002
+        products:
+          type: array
+          items:
+            $ref: '#/components/schemas/Product'
+      required:
+      - id
+      - title
+      - handle
+      - label
+      - products
+    HomeTile:
+      type: object
+      properties:
+        id: *id002
+        title: *id002
+        handle: *id002
+        eyebrow: *id008
+        heroImageUrl: *id008
+      required:
+      - id
+      - title
+      - handle
+      - eyebrow
+      - heroImageUrl
+    OrderTracking:
+      type: object
+      properties:
+        orderId: *id002
+        displayId: *id002
+        status: *id002
+        fulfillmentStatus: *id002
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              title: *id002
+              quantity: *id004
+              unitPrice: *id004
+              imageUrl: *id008
+            required:
+            - title
+            - quantity
+            - unitPrice
+        total: *id004
+        currency: *id002
+        customerPhone: *id008
+        delivery:
+          type: object
+          properties:
+            mode: *id002
+            cost: *id004
+            bolt:
+              anyOf:
+              - type: object
+                properties:
+                  step:
+                    type: string
+                    enum:
+                    - awaiting_dispatch
+                    - finding_driver
+                    - driver_to_pickup
+                    - driver_at_pickup
+                    - out_for_delivery
+                    - delivered
+                    - canceled
+                    - no_driver
+                    - failed
+                    - out_of_zone
+                  state: *id008
+                  etaMinutes:
+                    type:
+                    - number
+                    - 'null'
+                  trackingUrl: *id008
+                  driver:
+                    type:
+                    - object
+                    - 'null'
+                  car:
+                    type:
+                    - object
+                    - 'null'
+                required:
+                - step
+              - type: 'null'
+          required:
+          - mode
+          - cost
+        payment:
+          type: object
+          properties:
+            status:
+              type: string
+              enum:
+              - pending
+              - paid
+            paymentLinkUrl: *id002
+          required:
+          - status
+      required:
+      - orderId
+      - displayId
+      - status
+      - fulfillmentStatus
+      - items
+      - total
+      - currency
+      - delivery
+      - payment
+    Token:
+      type: object
+      properties:
+        token: *id002
+      required:
+      - token
+    Customer:
+      type: object
+      properties:
+        id: *id002
+        email: *id002
+        phone: *id008
+        first_name: *id008
+        last_name: *id008
+        has_account: *id007
+      required:
+      - id
+      - email
+    CustomerOrder:
+      type: object
+      properties:
+        id: *id002
+        display_id:
+          type:
+          - number
+          - string
+        created_at: *id002
+        total: *id004
+        currency_code: *id002
+        payment_status: *id002
+        fulfillment_status: *id002
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id: *id002
+              title: *id002
+              quantity: *id004
+              unit_price: *id004
+              thumbnail: *id008
+            required:
+            - id
+            - title
+            - quantity
+      required:
+      - id
+      - created_at
+      - total
+      - currency_code
+    Phone:
+      type: object
+      properties:
+        phone: *id002
+      required:
+      - phone
+    PhoneLogin:
+      type: object
+      properties:
+        phone: *id002
+        password: *id002
+      required:
+      - phone
+      - password
+    PhoneSignup:
+      type: object
+      properties:
+        phone: *id002
+        otp: *id002
+        password: *id002
+        first_name: *id002
+        last_name: *id002
+        email: *id002
+      required:
+      - phone
+      - otp
+      - password
+      - first_name
+    Reset:
+      type: object
+      properties:
+        phone: *id002
+        otp: *id002
+        password: *id002
+      required:
+      - phone
+      - otp
+      - password
+    EmailLogin:
+      type: object
+      properties:
+        email: *id002
+        password: *id002
+      required:
+      - email
+      - password
+    EmailSignup:
+      type: object
+      properties:
+        email: *id002
+        password: *id002
+        first_name: *id002
+        last_name: *id002
+      required:
+      - email
+      - password
+      - first_name
+    ProfileUpdate:
+      type: object
+      properties:
+        first_name: *id002
+        last_name: *id002
+      required:
+      - first_name
+  securitySchemes:
+    customerBearer:
+      type: http
+      scheme: bearer
