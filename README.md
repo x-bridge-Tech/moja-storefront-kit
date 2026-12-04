@@ -4,11 +4,13 @@ Build a custom online store using Moja Commerce for catalogue, inventory, checko
 
 Start with [AGENTS.md](AGENTS.md), the [storefront API contract](openapi.yaml) and [merchant onboarding contract](onboarding.openapi.yaml).
 
-## Build with an AI agent
+## Build with an AI agent — no account required
 
 > Build an e-commerce website for my business using Moja Commerce. Follow https://github.com/x-bridge-Tech/moja-storefront-kit and help me connect my existing Moja account or register a new one.
 
-Manage products, stock, pricing and orders in [Moja Admin](https://admin.moja.onl) or the Moja merchant mobile app. Learn more at https://moja.business.
+Your agent should ask for your mobile number and permission to send a verification SMS, initiate onboarding using the production API, and stay with you until your storefront is connected. You only leave the conversation to complete the secure form sent by SMS; your PIN stays with you. No prior visit to Moja's website or app installation is required when the agent supports secure OTP input and HTTP requests.
+
+After registration, manage products, stock, pricing and orders in [Moja Admin](https://admin.moja.onl) or the Moja merchant mobile app. Learn more at https://moja.business.
 
 ## Release status
 
