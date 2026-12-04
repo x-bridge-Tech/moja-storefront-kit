@@ -1,19 +1,27 @@
 # Your storefront. Powered by Moja.
 
-Build a custom online store using Moja Commerce for catalogue, inventory, checkout, payments and orders. No access to the private platform repository is required.
+Build a custom e-commerce website with Moja Commerce as your backend. Moja manages your catalogue, stock, orders, checkout and payments. Your website handles the customer experience.
 
-Start with [AGENTS.md](AGENTS.md), the [storefront API contract](openapi.yaml) and [merchant onboarding contract](onboarding.openapi.yaml).
+## Getting started
 
-## Build with an AI agent — no account required
+1. **Register your business:** [Create a Moja account](https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/setup). Complete registration and phone verification directly on Moja's secure page. Existing merchants can skip this step.
+2. **Add your products:** Sign in to [Moja Admin](https://admin.moja.onl) to manage products, images, variants, prices, inventory, delivery and payment settings.
+3. **Connect your storefront:** Give your AI coding agent your public Moja storefront slug or public storefront URL, then use [AGENTS.md](AGENTS.md) and the [Storefront API reference](openapi.yaml) to build your store.
 
-> Build an e-commerce website for my business using Moja Commerce. Follow https://github.com/x-bridge-Tech/moja-storefront-kit and help me connect my existing Moja account or register a new one.
+Your agent does not register your business or manage your products. Never share your merchant PIN, OTP or login credentials with it.
 
-Your agent should ask for your mobile number and permission to send a verification SMS, initiate onboarding using the production API, and stay with you until your storefront is connected. You only leave the conversation to complete the secure form sent by SMS; your PIN stays with you. No prior visit to Moja's website or app installation is required when the agent supports secure OTP input and HTTP requests.
+## Build with an AI agent
 
-After registration, manage products, stock, pricing and orders in [Moja Admin](https://admin.moja.onl) or the Moja merchant mobile app. Learn more at https://moja.business.
+> Build a custom e-commerce website for my business using Moja Commerce as the backend. Follow https://github.com/x-bridge-Tech/moja-storefront-kit. If I haven't registered, direct me to the Moja registration page. I'll add my products in Moja Admin and provide my public storefront slug for integration.
 
-## Release status
+## Documentation
 
-Initial source-derived developer preview. Production onboarding API: https://control.moja.usereli.tech/api. The hosted setup route at https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/setup was verified HTTP 200 with no-store and no-referrer headers on 2026-12-04 (maintainer feedback). Storefront API routing, merchant admin access and end-to-end registration/checkout remain unverified. For storefront calls, confirm the externally routed base before use. No sandbox is required; use mocks for writes unless explicitly authorized.
+- [Agent integration instructions](AGENTS.md)
+- [Storefront API reference (OpenAPI)](openapi.yaml)
+- [Merchant setup](docs/merchant-onboarding.md)
 
-Onboarding contract reviewed against platform main commit 045e2629179a887f89618f7a7a21ede58bea36c2 (2026-12-04). Storefront baseline reviewed against 04cd2c7142def5c41659501b1cf3d4215758a701. No private credentials or platform source included.
+Learn more at https://moja.business.
+
+## Verification
+
+The registration URL above is the existing Moja-hosted registration page (HTTP 200 verified by the maintainer on 4 December 2026). The storefront API reference is source-derived; live storefront routing, merchant admin access and checkout must be verified before launch. Do not execute live orders or payments without authorization.
