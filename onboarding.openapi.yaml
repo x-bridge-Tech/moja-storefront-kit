@@ -1,0 +1,238 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Moja merchant onboarding API",
+    "version": "0.1.0-draft",
+    "description": "Source-derived agent-facing contract, not live certified. Registration proof and PIN entry are handled by the Moja-hosted setup page, not by the agent."
+  },
+  "servers": [
+    {
+      "url": "https://control.usereli.tech",
+      "description": "Reference web client host; confirm routing"
+    },
+    {
+      "url": "https://control.usereli.tech/api",
+      "description": "Global-prefix candidate; confirm routing"
+    }
+  ],
+  "paths": {
+    "/v1/businesses/agent-onboarding/send": {
+      "post": {
+        "operationId": "sendMerchantOtp",
+        "description": "With merchant consent, send a real registration SMS to a Tanzanian mobile number.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phoneNumber": {
+                    "type": "string",
+                    "minLength": 9,
+                    "maxLength": 24
+                  }
+                },
+                "required": [
+                  "phoneNumber"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challengeId": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "expiresIn": {
+                      "const": 600
+                    },
+                    "resendAfter": {
+                      "const": 60
+                    }
+                  },
+                  "required": [
+                    "challengeId",
+                    "expiresIn",
+                    "resendAfter"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or challenge"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Onboarding or SMS unavailable"
+          }
+        }
+      }
+    },
+    "/v1/businesses/agent-onboarding/verify": {
+      "post": {
+        "operationId": "verifyMerchantOtp",
+        "description": "Verify OTP using secure input. A second SMS sends the merchant the private setup link. The response does not contain a registration token.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "challengeId": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$"
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$"
+                  }
+                },
+                "required": [
+                  "challengeId",
+                  "code"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "statusToken": {
+                      "type": "string",
+                      "pattern": "^[a-f0-9]{64}$"
+                    },
+                    "expiresIn": {
+                      "const": 600
+                    }
+                  },
+                  "required": [
+                    "statusToken",
+                    "expiresIn"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or challenge"
+          },
+          "429": {
+            "description": "Rate limited"
+          },
+          "503": {
+            "description": "Onboarding or SMS unavailable"
+          }
+        }
+      }
+    },
+    "/v1/businesses/agent-onboarding/setup": {
+      "get": {
+        "operationId": "openMerchantSetup",
+        "description": "Merchant-facing secure page. The merchant follows the link received by SMS; do not request its private fragment.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "HTML setup page",
+            "content": {
+              "text/html": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Onboarding unavailable"
+          }
+        }
+      }
+    },
+    "/v1/businesses/agent-onboarding/status": {
+      "get": {
+        "operationId": "getMerchantOnboardingStatus",
+        "security": [
+          {
+            "statusBearer": []
+          }
+        ],
+        "description": "Poll after merchant completes setup. A 400 can mean setup has not completed or token invalid/expired. Status access expires 24 hours after completion.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "businessId": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "in_progress",
+                        "completed",
+                        "failed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "businessId",
+                    "slug",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No completed registration for token, or token invalid/expired"
+          },
+          "401": {
+            "description": "Missing or malformed bearer token"
+          },
+          "503": {
+            "description": "Onboarding unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "statusBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Restricted status token returned by OTP verification"
+      }
+    }
+  }
+}
