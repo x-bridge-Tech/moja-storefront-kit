@@ -1,26 +1,18 @@
 # AGENTS.md — Build a storefront powered by Moja
 
-Status: draft integration instructions, derived from moja-platform `develop` on 4 December 2026. Repository contracts inspected; deployed behavior and external access not certified. The onboarding API base is already configured below. For new merchants, discover the slug through onboarding; do not require one in advance. Obtain consent before SMS or other live writes. Payment activation is separate from registration.
+Status: source-derived storefront integration documentation, reviewed 4 December 2026. Merchant registration and catalogue administration are self-service through Moja. This repository documents customer-facing storefront integration only. Live storefront routing and end-to-end checkout remain subject to verification. Obtain merchant authorization before live writes.
 
 ## Mission
 Build a merchant-branded customer-facing website or mobile app on Moja. You own presentation, navigation, local cart UI, accessibility and customer experience. Moja owns catalogue, stock, customer identity, order creation, pricing, discounts, fulfillment and payment state. Do not create a competing backend or require access to Moja's private repository. Never call internal Medusa, merchant admin, wallet or finance endpoints. Do not invent API methods or fields.
 
-## Start here: agent-led merchant onboarding (mandatory default)
+## Merchant prerequisites (self-service, not agent onboarding)
 
-If the user says they do not have a Moja account, **start onboarding in this conversation**, before building the storefront. Do not send them to moja.business, the admin login, an app download or a generic signup page as the first step. Do not ask for an existing slug, API key, payment arrangement or technical configuration. The website is informational, not a prerequisite.
+1. If the merchant does not have a Moja account, direct them to [Register your business](https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/setup). They complete phone verification, follow the SMS setup link, set their PIN and register directly with Moja. Wait for them to confirm registration and provisioning are complete before connecting a live store.
+2. Direct the merchant to [Moja Admin](https://admin.moja.onl) to sign in, create their products and variants, upload images, set prices and inventory, and configure delivery and eligible payment methods. The merchant handles these operations independently. Billing, KYC and payment activation remain subject to Moja's requirements.
+3. Ask the merchant for their public storefront slug (or their public Moja storefront URL, from which the slug can be identified). Verify the catalogue and store name using the public storefront API. Never guess a slug from a business name. If the merchant cannot locate the slug, ask them to obtain it from Moja support.
+4. Build the custom storefront using the API contract in [openapi.yaml](openapi.yaml). An empty catalogue is valid; display an empty state until the merchant adds products. Do not create a separate product database or administrative dashboard.
 
-For an existing merchant, ask for their storefront slug and verify the public catalogue. For a new merchant, follow the sequence below using your HTTP execution capability. Do not merely print instructions or curl commands for the merchant to run.
-
-1. Ask for their Tanzanian mobile number and consent to send a real Moja registration SMS. Example: "I can set up your Moja account right here. What mobile number should I use, and may I send you a verification code?"
-2. Check that protected OTP input and outbound HTTPS requests are supported before sending. With consent, POST https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/send with JSON {"phoneNumber":"<merchant phone>"}. Save challengeId transiently. Do not send an OTP to an example number.
-3. Prompt for the six-digit OTP through protected input (never ordinary chat). POST https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/verify with JSON {"challengeId":"<challengeId>","code":"<protected OTP>"}. Retain only the returned statusToken for the session; never expose it. Do not log or retain the OTP.
-4. Tell the merchant: "Moja has sent you a second SMS. Open that link, enter your business details and set your PIN privately. Tell me when you've submitted the form." The merchant, not the agent, submits registration. Never request the PIN, setup link or its fragment. Do not open the private setup link on the merchant's behalf.
-5. Only after the merchant confirms successful submission, GET https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/status with Authorization: Bearer <statusToken>. The status window begins at registration submission and lasts 24 hours. Poll with bounded backoff for pending/in_progress. Stop on failed, expiry or persistent errors. Only completed with a slug permits storefront verification.
-6. Verify the returned slug using the public storefront catalogue, then build the storefront. An empty catalogue is normal for a new business. After registration, explain how to add products and manage inventory/orders using https://admin.moja.onl (confirm routing) or the official merchant app. Billing, KYC and live payment activation are separate.
-
-**Fallback only:** If your runtime cannot make HTTPS requests or cannot collect an OTP without exposing it to chat transcripts/logs, explain that specific limitation. Offer another agent/runtime with protected input, or the official Moja merchant app as an alternative. Do not claim the onboarding API is unavailable solely because you lack tools. Do not silently redirect to moja.business. Never bypass protected credential entry or use private provisioning APIs.
-
-The onboarding contract is [onboarding.openapi.yaml](onboarding.openapi.yaml); detailed steps are in [merchant onboarding](docs/merchant-onboarding.md). Hosted setup reachability was confirmed; the complete live flow remains subject to acceptance testing. This preview status is not a reason to skip the supported flow when the user authorizes it. Use mocks for unapproved write tests and never initiate real payments without separate consent.
+Do not call merchant onboarding APIs, request merchant phone verification codes, collect PINs, initiate registration SMS, poll registration status, or handle merchant credentials. Account registration takes place entirely on Moja's hosted page. Customer registration within the finished storefront is a separate API capability described below.
 
 ## Configuration
 Use environment configuration for `MOJA_API_BASE_URL` and `MOJA_STORE_SLUG`. For storefront requests only (production routing not yet independently verified), the web reference client defaults to `https://control.usereli.tech`; its paths start `/v1/public/store/{slug}`. The mobile client uses a base including `/api`; confirm the correct externally supported base with Moja rather than adding or stripping `/api` by guesswork. URL-encode path segments. Use JSON request bodies and `Content-Type: application/json` only when sending a body. Control enforces an origin allowlist; use a same-origin server proxy for external web storefronts unless the origin is confirmed allowed. Public catalogue calls require no customer token; customer profile/order-history calls require `Authorization: Bearer <customer token>`. No merchant credentials belong in the client.
@@ -94,12 +86,5 @@ Use a typed API adapter, a merchant configuration layer, and a checkout state ma
 ## Before production (Moja owner sign-off)
 Confirm supported base URL, CORS/allowed origins or server proxy, API schema and version policy, merchant authorization for any real transactions, rate limits and abuse controls, order/payment attempt authorization, retry/idempotency guarantees, redirect policy, data protection, and cache rules. Do not enable real writes until the merchant approves controlled end-to-end verification. This file is not evidence of a public API SLA or third-party access approval.
 
-## Internal source provenance (for Moja maintainers; remove private links from public edition if desired)
-- `control/src/businesses/controllers/public-store.controller.ts` — routes and DTOs
-- `checkout-app/src/lib/publicStore.ts` — request/response handling, cache, checkout fallback
-- `checkout-app/src/lib/publicStore.types.ts` — wire types
-- `checkout-app/src/lib/data/customer.ts`, `data/orders.ts`, `format.ts` — auth, order history, money formatting
-- `store-app/README.md`, `AGENTS.md` — app boundary and contract drift process
-- Repository: (private implementation reference omitted)
-
-Maintain this document alongside a reviewed OpenAPI schema, fixtures and contract tests. Do not treat stale README instructions as current architecture.
+## Contract provenance
+Source-derived storefront baseline: 04cd2c7142def5c41659501b1cf3d4215758a701. Use openapi.yaml alongside these instructions; report discrepancies rather than inventing API behavior.
