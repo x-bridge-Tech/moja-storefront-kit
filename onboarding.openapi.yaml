@@ -3,16 +3,12 @@
   "info": {
     "title": "Moja merchant onboarding API",
     "version": "0.1.0-draft",
-    "description": "Source-derived agent-facing contract, not live certified. Registration proof and PIN entry are handled by the Moja-hosted setup page, not by the agent."
+    "description": "Source-derived agent-facing contract. Production hosted setup route verified HTTP 200 with no-store and no-referrer headers (2026-12-04, maintainer feedback); end-to-end onboarding not yet verified. Registration proof and PIN entry are handled by the Moja-hosted setup page, not by the agent."
   },
   "servers": [
     {
-      "url": "https://control.usereli.tech",
-      "description": "Reference web client host; confirm routing"
-    },
-    {
-      "url": "https://control.usereli.tech/api",
-      "description": "Global-prefix candidate; confirm routing"
+      "url": "https://control.moja.usereli.tech/api",
+      "description": "Production onboarding API; hosted setup route verified"
     }
   ],
   "paths": {
@@ -176,7 +172,7 @@
             "statusBearer": []
           }
         ],
-        "description": "Poll after merchant completes setup. A 400 can mean setup has not completed or token invalid/expired. Status access expires 24 hours after completion.",
+        "description": "Start polling only after the merchant confirms successful submission of the hosted registration form. Status access lasts 24 hours from registration submission (not provisioning completion). pending and in_progress mean provisioning is not finished; continue bounded polling. Only completed with a returned slug is ready for storefront verification. Stop on failed, expiry or persistent errors. A 400 can mean registration has not been submitted, or the token is invalid/expired.",
         "responses": {
           "200": {
             "description": "Success",
@@ -214,7 +210,7 @@
             }
           },
           "400": {
-            "description": "No completed registration for token, or token invalid/expired"
+            "description": "Registration not yet submitted, or token invalid/expired"
           },
           "401": {
             "description": "Missing or malformed bearer token"
