@@ -12,6 +12,6 @@ Manage products, stock, pricing and orders in [Moja Admin](https://admin.moja.on
 
 ## Release status
 
-Initial source-derived developer preview. Production endpoint routing, merchant admin URL and end-to-end live registration/checkout have not been independently verified for this publication. The reference web client uses https://control.usereli.tech; Control also defines an /api global prefix. Confirm the externally routed base before use. No sandbox is required; use mocks for writes unless explicitly authorized.
+Initial source-derived developer preview. Production onboarding API: https://control.moja.usereli.tech/api. The hosted setup route at https://control.moja.usereli.tech/api/v1/businesses/agent-onboarding/setup was verified HTTP 200 with no-store and no-referrer headers on 2026-12-04 (maintainer feedback). Storefront API routing, merchant admin access and end-to-end registration/checkout remain unverified. For storefront calls, confirm the externally routed base before use. No sandbox is required; use mocks for writes unless explicitly authorized.
 
 Onboarding contract reviewed against platform main commit 045e2629179a887f89618f7a7a21ede58bea36c2 (2026-12-04). Storefront baseline reviewed against 04cd2c7142def5c41659501b1cf3d4215758a701. No private credentials or platform source included.
