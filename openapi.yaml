@@ -2,7 +2,8 @@ openapi: 3.1.0
 info:
   title: Moja storefront API
   version: 0.1.0-draft
-  description: Source-derived client contract; not production-certified. Raw successful
+  description: Source-derived client contract; not production-certified. Brand store
+    agent routes (tag "Brand store agent") added 6 December 2026 from the as-built control code. Raw successful
     responses, not client wrapper discriminators. Unverified response shapes intentionally
     open. Canonical client request values only.
 servers:
@@ -748,7 +749,821 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/public/store/{slug}/dealers:
+    get:
+      operationId: listNearbyDealers
+      summary: Dealers near the shopper (where to buy)
+      description: Active, reachable dealers of the store in one market. With lat and lng, nearest first; dealers that stock every item come before dealers that stock some. Without a location, filtered by region, area or q. Rate limit about 60 per minute per IP.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Slug'
+      - $ref: '#/components/parameters/Market'
+      - {name: lat, in: query, schema: {type: number}, description: Give lat and lng together}
+      - {name: lng, in: query, schema: {type: number}}
+      - {name: region, in: query, schema: {type: string}}
+      - {name: area, in: query, schema: {type: string}}
+      - {name: items, in: query, schema: {type: string}, description: Comma list of cart variant ids, at most 50}
+      - {name: product, in: query, schema: {type: string}, description: One product handle (product page)}
+      - {name: q, in: query, schema: {type: string, minLength: 2}}
+      - {name: limit, in: query, schema: {type: integer, maximum: 50}}
+      - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: Dealers
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NearbyDealers'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/public/store/{slug}/dealers/{dealerSlug}:
+    get:
+      operationId: getPublicDealer
+      summary: One dealer page
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Slug'
+      - {name: dealerSlug, in: path, required: true, schema: {type: string}}
+      - $ref: '#/components/parameters/Market'
+      responses:
+        '200':
+          description: The dealer; 404 dealer_not_found when inactive or unreachable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/PublicDealer'}
+                  openingHours: {$ref: '#/components/schemas/OpeningHours'}
+                  productCount:
+                    oneOf: [{type: integer}, {type: string, enum: [all]}]
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/public/store/{slug}/purchase-requests:
+    post:
+      operationId: createPurchaseRequest
+      summary: A shopper asks a dealer to sell them the cart
+      description: Prices come from the server; never send a price. Idempotent on clientRequestId (a repeat returns 200 with the same body and no shopperToken). Rate limits about 10 per minute per IP and 5 per hour per phone.
+      security: []
+      parameters:
+      - $ref: '#/components/parameters/Slug'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PurchaseRequestCreate'}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseRequestCreated'}
+        '200':
+          description: Replay of the same clientRequestId
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseRequestCreated'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/public/store/{slug}/purchase-requests/{id}:
+    get:
+      operationId: getMyPurchaseRequest
+      summary: The shopper reads their request
+      security: [{shopperToken: []}]
+      parameters:
+      - $ref: '#/components/parameters/Slug'
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The create body without shopperToken, plus status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PurchaseRequestCreated'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/public/store/{slug}/purchase-requests/{id}/handoff:
+    post:
+      operationId: recordHandoff
+      summary: The shopper opened WhatsApp or called the dealer
+      security: [{shopperToken: []}]
+      parameters:
+      - $ref: '#/components/parameters/Slug'
+      - {name: id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel: {type: string, enum: [whatsapp, call]}
+      responses:
+        '200':
+          description: The first handoff time wins
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handoffAt: {type: string, format: date-time}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/agent-connect/requests:
+    post:
+      operationId: agentConnectRequest
+      summary: 'Brand store agent: ask the owner for a key (device flow, step 1)'
+      description: No login. The owner gets an SMS (Tanzania) with the code and approves in Moja Admin or the Moja app. Show the owner approveUrl and userCode. requests:read is never preselected; the owner must tick it. Rate limit about 10 per minute per IP; at most 5 pending requests per store.
+      tags: [Brand store agent]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [storeSlug, agentName, scopes]
+              properties:
+                storeSlug: {type: string}
+                agentName: {type: string, maxLength: 80, example: Claude (Kijani Digital)}
+                agencyName: {type: string, maxLength: 80}
+                scopes:
+                  type: array
+                  minItems: 1
+                  items: {$ref: '#/components/schemas/AgentScope'}
+      responses:
+        '201':
+          description: Pending
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requestId: {type: string}
+                  userCode: {type: string, example: BCDF-GHJK}
+                  approveUrl: {type: string, format: uri}
+                  pollSecret: {type: string, description: Keep it private. Used only to poll.}
+                  pollIntervalSeconds: {type: integer, example: 5}
+                  expiresAt: {type: string, format: date-time}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/agent-connect/token:
+    post:
+      operationId: agentConnectToken
+      summary: 'Brand store agent: poll for the key (device flow, step 2)'
+      description: Poll every pollIntervalSeconds. The key comes back once, on the first poll after approval; store it as a secret. Later polls answer 410 connect_request_claimed. Errors 403 connect_request_denied, 410 connect_request_expired (15 minutes), 404 connect_request_not_found.
+      tags: [Brand store agent]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requestId, pollSecret]
+              properties:
+                requestId: {type: string}
+                pollSecret: {type: string}
+      responses:
+        '200':
+          description: pending, or approved with the key (once)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, enum: [pending, approved]}
+                  key: {type: string, example: mak_live_k2m4abcdefgh_Zq...}
+                  keyId: {type: string}
+                  businessId: {type: string}
+                  storeSlug: {type: string}
+                  scopes: {type: array, items: {$ref: '#/components/schemas/AgentScope'}}
+                  expiresAt: {type: string, format: date-time}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/agent/whoami:
+    get:
+      operationId: agentWhoami
+      summary: Which store this key manages
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      responses:
+        '200':
+          description: The key and its store
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  keyId: {type: string}
+                  businessId: {type: string}
+                  storeSlug: {type: string}
+                  businessName: {type: string}
+                  scopes: {type: array, items: {$ref: '#/components/schemas/AgentScope'}}
+                  expiresAt: {type: string, format: date-time}
+                  markets: {type: array, items: {type: object, additionalProperties: true}}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/agent/mcp:
+    post:
+      operationId: agentMcp
+      summary: Remote MCP server (Streamable HTTP, stateless, JSON responses)
+      description: 'JSON-RPC 2.0 per the Model Context Protocol. Tools: get_store, list_markets, set_market, upload_image, preview_catalogue_import, apply_catalogue_import, get_catalogue_import, list_products, preview_dealer_import, apply_dealer_import, get_dealer_import, list_dealers, update_dealer, set_dealer_availability, get_store_settings, update_store_settings, apply_theme_preset, list_purchase_requests, get_purchase_request, export_purchase_requests. Each tool calls the REST route documented here with the same key, so scopes, rate limits and the audit log are the same. GET and DELETE answer 405. Body limit 10 MB.'
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: JSON-RPC response
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/markets:
+    get:
+      operationId: listMarkets
+      summary: The store's markets (store:settings)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      responses:
+        '200':
+          description: Markets
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  markets: {type: array, items: {$ref: '#/components/schemas/BrandMarket'}}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/markets/{countryCode}:
+    put:
+      operationId: upsertMarket
+      summary: Add or change one market (store:settings)
+      description: Errors 400 market_country_unsupported, 400 market_currency_mismatch, 409 market_currency_locked, 409 market_default_required, 409 market_write_conflict. No delete; use active=false.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: countryCode, in: path, required: true, schema: {type: string, example: KE}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [currency]
+              additionalProperties: false
+              properties:
+                currency: {type: string, minLength: 3, maxLength: 3, example: KES}
+                name: {type: string, maxLength: 80}
+                active: {type: boolean}
+                isDefault: {type: boolean}
+                sortOrder: {type: integer, minimum: 0, maximum: 1000}
+      responses:
+        '200':
+          description: The market
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  market: {$ref: '#/components/schemas/BrandMarket'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/catalogue/images:
+    post:
+      operationId: uploadCatalogueImage
+      summary: Upload one product photo (catalogue:write)
+      description: multipart/form-data with one file part. JPEG, PNG or WebP by content, at most 10 MB. The file name is the name rows use; the same name again replaces it. Errors 400 image_missing, image_name_invalid, image_empty; 413 image_too_large; 415 image_type_unsupported; 502 image_storage_unavailable. About 240 per minute per key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: {type: string, format: binary}
+      responses:
+        '201':
+          description: Stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  image:
+                    type: object
+                    properties:
+                      id: {type: string}
+                      fileName: {type: string}
+                      sha256: {type: string}
+                      url: {type: string, format: uri}
+                      contentType: {type: string}
+                      bytes: {type: integer}
+                      width: {type: [integer, 'null']}
+                      height: {type: [integer, 'null']}
+                      createdAt: {type: string, format: date-time}
+                      updatedAt: {type: string, format: date-time}
+                  replaced: {type: boolean}
+                  stored: {type: boolean}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/catalogue/imports:
+    post:
+      operationId: previewCatalogueImport
+      summary: Preview a product import; changes nothing (catalogue:write)
+      description: At most 1,000 rows and 5 MB per preview; split bigger files (rows match by handle). Errors 400 rows_missing, invalid_options; 413 too_many_rows. About 20 per minute per key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows]
+              properties:
+                rows: {type: array, maxItems: 1000, items: {$ref: '#/components/schemas/CatalogueRow'}}
+                options:
+                  type: object
+                  properties:
+                    pricesMode: {type: string, enum: [merge, replace], default: merge}
+      responses:
+        '201':
+          description: The plan
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogueImport'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/catalogue/imports/{importId}/apply:
+    post:
+      operationId: applyCatalogueImport
+      summary: Apply a previewed product import in the background (catalogue:write)
+      description: 202 with status applying. Batches of 50; poll the GET. Running it again resumes a failed run. Errors 404 import_not_found, 409 import_not_previewable, 409 import_in_progress, 410 import_expired (30 minutes). About 6 per minute per key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: importId, in: path, required: true, schema: {type: string}}
+      responses:
+        '202':
+          description: Applying
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogueImport'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/catalogue/imports/{importId}:
+    get:
+      operationId: getCatalogueImport
+      summary: A product import, with progress and result (catalogue:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: importId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The import
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/CatalogueImport'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/catalogue/products:
+    get:
+      operationId: listCatalogueProducts
+      summary: The store's products with prices per currency (catalogue:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - $ref: '#/components/parameters/Market'
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: Products
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  market: {type: [string, 'null']}
+                  currency: {type: [string, 'null']}
+                  total: {type: integer}
+                  products:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        productId: {type: string}
+                        handle: {type: string}
+                        title: {type: string}
+                        status: {type: string}
+                        category: {type: [string, 'null']}
+                        sku: {type: [string, 'null']}
+                        prices: {type: object, additionalProperties: {type: number}}
+                        price: {type: [number, 'null']}
+                        inventoryMode: {type: string, enum: [managed, unmanaged]}
+                        images: {type: array, items: {type: string}}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/imports:
+    post:
+      operationId: previewDealerImport
+      summary: Preview a dealer import; changes nothing (dealers:write)
+      description: At most 5,000 rows and 8 MB. Each row is matched by code, else name and phone, else name and area. Blocking row codes include name_missing, region_missing, phone_invalid, location_partial, location_invalid, hours_invalid, category_unknown, product_unknown, duplicate_in_file. Errors 400 rows_invalid, market_unknown; 413 too_many_rows. About 20 per minute per key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows]
+              properties:
+                market: {type: string, example: TZ}
+                options:
+                  type: object
+                  properties:
+                    deactivateMissing: {type: boolean, default: false}
+                rows: {type: array, maxItems: 5000, items: {$ref: '#/components/schemas/DealerRow'}}
+      responses:
+        '201':
+          description: The plan
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DealerImport'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/imports/{importId}/apply:
+    post:
+      operationId: applyDealerImport
+      summary: Apply a previewed dealer import in one transaction (dealers:write)
+      description: Errors 410 import_expired, 409 import_not_previewable (with the first result in details.result), 409 import_in_progress, 409 import_stale (the dealers changed; preview again). About 6 per minute per key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: importId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  importId: {type: string}
+                  status: {type: string, enum: [applied]}
+                  result:
+                    type: object
+                    properties:
+                      created: {type: integer}
+                      updated: {type: integer}
+                      unchanged: {type: integer}
+                      deactivated: {type: integer}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/imports/{importId}:
+    get:
+      operationId: getDealerImport
+      summary: A dealer import (dealers:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: importId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The import
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DealerImport'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers:
+    get:
+      operationId: listDealers
+      summary: List dealers (dealers:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - $ref: '#/components/parameters/Market'
+      - {name: region, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}}
+      - {name: active, in: query, schema: {type: boolean}}
+      - {name: availability, in: query, schema: {type: string, enum: [all, some]}}
+      - {name: phone, in: query, schema: {type: string, enum: [shown, hidden]}}
+      - {name: cursor, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: A page of dealers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealers: {type: array, items: {$ref: '#/components/schemas/Dealer'}}
+                  nextCursor: {type: [string, 'null']}
+                  counts: {type: object, additionalProperties: true}
+        default: {$ref: '#/components/responses/AgentError'}
+    post:
+      operationId: createDealer
+      summary: Add one dealer (dealers:write)
+      description: One import row (without row) plus market. 409 dealer_exists with dealerId when the match key is taken.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - $ref: '#/components/schemas/DealerRow'
+              - type: object
+                properties:
+                  market: {type: string}
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/{dealerId}:
+    get:
+      operationId: getDealer
+      summary: One dealer with 7-day request counts (dealers:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: dealerId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The dealer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+                  stats:
+                    type: object
+                    properties:
+                      requests7d: {type: integer}
+                      sold7d: {type: integer}
+        default: {$ref: '#/components/responses/AgentError'}
+    patch:
+      operationId: updateDealer
+      summary: Change some fields of one dealer (dealers:write)
+      description: Absent fields stay; null clears an optional field. Changing code, name or phone can answer 409 dealer_exists.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: dealerId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/DealerRow'}
+      responses:
+        '200':
+          description: The dealer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/{dealerId}/availability:
+    put:
+      operationId: setDealerAvailability
+      summary: Set what one dealer stocks (dealers:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: dealerId, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/Availability'}
+      responses:
+        '200':
+          description: The dealer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/{dealerId}/deactivate:
+    post:
+      operationId: deactivateDealer
+      summary: Hide a dealer from shoppers (dealers:write). Also /activate.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: dealerId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The dealer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/dealers/{dealerId}/activate:
+    post:
+      operationId: activateDealer
+      summary: Show a dealer to shoppers again (dealers:write)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: dealerId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The dealer
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  dealer: {$ref: '#/components/schemas/Dealer'}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/store-settings:
+    get:
+      operationId: getStoreSettings
+      summary: Store settings (store:settings)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      responses:
+        '200':
+          description: Settings
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StoreSettings'}
+        default: {$ref: '#/components/responses/AgentError'}
+    patch:
+      operationId: updateStoreSettings
+      summary: Change some store settings (store:settings)
+      description: Any subset. Unknown keys answer 400 unknown_field. checkoutMode dealer or both with no reachable dealer is allowed with warnings no_reachable_dealers. The Meta Conversions API setting (metaCapi) is owner-only; an agent key gets 403 agent_field_forbidden and nothing changes. GET shows metaCapi without the token.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StoreSettings'}
+      responses:
+        '200':
+          description: Settings and warnings
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/StoreSettings'
+                - type: object
+                  properties:
+                    warnings:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          code: {type: string}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/theme/apply-preset:
+    post:
+      operationId: applyThemePreset
+      summary: Apply a theme preset (store:settings)
+      description: 'Presets: moja_default, editorial_basics, festive. Uploaded logos and analytics are kept.'
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: [{$ref: '#/components/parameters/BusinessId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [presetName]
+              properties:
+                presetName: {type: string, enum: [moja_default, editorial_basics, festive]}
+      responses:
+        '201':
+          description: The new theme
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  presetName: {type: string}
+                  theme: {type: object, additionalProperties: true}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/purchase-requests:
+    get:
+      operationId: listPurchaseRequests
+      summary: Purchase requests (requests:read; every call is in the owner's audit log)
+      description: Full shopper names and phone numbers. Read only. The owner must tick requests:read when approving the key.
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: &requestFilters
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: status, in: query, schema: {type: string, enum: [new, contacted, sold, not_sold]}}
+      - {name: dealerId, in: query, schema: {type: string}}
+      - $ref: '#/components/parameters/Market'
+      - {name: region, in: query, schema: {type: string}}
+      - {name: source, in: query, schema: {type: string}}
+      - {name: productId, in: query, schema: {type: string}, description: Requests with at least one line for this product}
+      - {name: from, in: query, schema: {type: string}}
+      - {name: to, in: query, schema: {type: string}}
+      - {name: q, in: query, schema: {type: string}, description: Reference or phone digits}
+      - {name: stale, in: query, schema: {type: boolean}, description: New and older than 24 hours}
+      - {name: cursor, in: query, schema: {type: string}}
+      - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: A page of requests
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requests: {type: array, items: {type: object, additionalProperties: true}}
+                  nextCursor: {type: [string, 'null']}
+                  counts: {type: object, additionalProperties: {type: integer}}
+                  staleNew: {type: integer}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/purchase-requests/export.csv:
+    get:
+      operationId: exportPurchaseRequests
+      summary: Purchase requests as CSV, at most 50,000 rows (requests:read; logged)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters: *requestFilters
+      responses:
+        '200':
+          description: CSV in the store time zone
+          content:
+            text/csv:
+              schema: {type: string}
+        default: {$ref: '#/components/responses/AgentError'}
+  /v1/businesses/{businessId}/purchase-requests/{id}:
+    get:
+      operationId: getPurchaseRequest
+      summary: One purchase request with its status history (requests:read; logged)
+      tags: [Brand store agent]
+      security: [{agentKey: []}]
+      parameters:
+      - $ref: '#/components/parameters/BusinessId'
+      - {name: id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: The request
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request: {type: object, additionalProperties: true}
+        default: {$ref: '#/components/responses/AgentError'}
 components:
+  parameters:
+    Slug:
+      name: slug
+      in: path
+      required: true
+      schema: {type: string}
+    BusinessId:
+      name: businessId
+      in: path
+      required: true
+      description: The key's own business (businessId from whoami). Any other business answers 403 agent_business_mismatch.
+      schema: {type: string, format: uuid}
+    Market:
+      name: market
+      in: query
+      description: Market country code (TZ, KE, UG, ...). Default market when left out.
+      schema: {type: string, minLength: 2, maxLength: 2}
+  responses:
+    AgentError:
+      description: 'Error. Brand store and agent routes answer { statusCode, code, message, details? }. Agent key codes: 401 agent_key_invalid, agent_key_revoked, agent_key_expired, agent_key_wrong_environment; 403 agent_scope_missing (details.required), agent_business_mismatch, agent_route_forbidden, business_inactive; 429 when over the rate limit.'
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/CodedError'}
   schemas:
     Item:
       type: object
@@ -1445,7 +2260,299 @@ components:
         last_name: *id002
       required:
       - first_name
+    CodedError:
+      type: object
+      properties:
+        statusCode: {type: integer}
+        code: {type: string}
+        message: {type: string}
+        details: {type: object, additionalProperties: true}
+    AgentScope:
+      type: string
+      enum: ['catalogue:write', 'dealers:write', 'store:settings', 'requests:read']
+      description: 'catalogue:write products, prices and photos; dealers:write dealer locations; store:settings settings, theme, banners and markets; requests:read purchase requests with shopper names and phones (never preselected). No scope reaches payments, payouts, wallet, refunds, orders or customers.'
+    BrandMarket:
+      type: object
+      properties:
+        id: {type: string}
+        code: {type: string, example: KE}
+        name: {type: string}
+        currency: {type: string, example: KES}
+        currencyDecimals: {type: integer}
+        isDefault: {type: boolean}
+        active: {type: boolean}
+        sortOrder: {type: integer}
+        regionId: {type: [string, 'null']}
+        payNow:
+          type: object
+          properties:
+            mobileMoney: {type: boolean}
+            card: {type: boolean}
+            reason: {type: string, example: currency_not_supported}
+    CatalogueRow:
+      type: object
+      required: [handle, title, category]
+      additionalProperties: true
+      description: Unknown fields are reported as unknown_field warnings.
+      properties:
+        row: {type: integer}
+        handle: {type: string, description: Match key}
+        title: {type: string}
+        category: {type: string}
+        model: {type: string}
+        brand: {type: string}
+        specs: {type: string}
+        warranty: {type: string}
+        prices:
+          type: object
+          additionalProperties: {type: number}
+          example: {TZS: 459000, KES: 21999}
+          description: One price per market currency, at most that currency's decimals
+        cashPrice: {type: number, description: Legacy; the default market currency}
+        stock: {type: integer}
+        images: {type: array, items: {type: string}, description: Uploaded file names or public https addresses}
+        sku: {type: string}
+        inventoryMode: {type: string, enum: [managed, unmanaged]}
+    CatalogueImport:
+      type: object
+      properties:
+        importId: {type: string}
+        status: {type: string, enum: [previewed, applying, applied, failed, superseded, expired]}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        applyStartedAt: {type: [string, 'null'], format: date-time}
+        appliedAt: {type: [string, 'null'], format: date-time}
+        summary:
+          type: object
+          properties:
+            rows: {type: integer}
+            create: {type: integer}
+            update: {type: integer}
+            unchanged: {type: integer}
+            blocked: {type: integer}
+            images:
+              type: object
+              properties:
+                referenced: {type: integer}
+                matched: {type: integer}
+                unmatched: {type: integer}
+                matchedBySku: {type: integer}
+                unused: {type: integer}
+        progress:
+          type: [object, 'null']
+          properties:
+            batchesDone: {type: integer}
+            batchesTotal: {type: integer}
+            created: {type: integer}
+            updated: {type: integer}
+            unchanged: {type: integer}
+            stockLevelsCreated: {type: integer}
+        result: {type: [object, 'null'], additionalProperties: true}
+        error: {type: [object, 'null'], additionalProperties: true}
+        create: {type: array, items: {type: object, additionalProperties: true}}
+        update: {type: array, items: {type: object, additionalProperties: true}}
+        unchanged: {type: array, items: {type: object, additionalProperties: true}}
+        blocked:
+          type: array
+          items:
+            type: object
+            properties:
+              row: {type: integer}
+              handle: {type: string}
+              code: {type: string, description: 'row_invalid, duplicate_in_file, currency_not_in_markets, price_invalid, price_precision, price_conflict, price_missing, inventory_mode_invalid, handle_taken, sku_taken, stock_location_ambiguous'}
+              message: {type: string}
+        warnings: {type: array, items: {type: object, additionalProperties: true}}
+    OpeningHours:
+      type: [object, 'null']
+      description: 'Per day, local time, 24-hour: { "mon": [["08:30","19:00"]], "sun": [] }. A missing day is closed.'
+      additionalProperties:
+        type: array
+        items: {type: array, items: {type: string}, minItems: 2, maxItems: 2}
+    Availability:
+      type: object
+      required: [mode]
+      properties:
+        mode: {type: string, enum: [all, only, except]}
+        products: {type: array, items: {type: string}, description: Product handles}
+        categories: {type: array, items: {type: string}, description: Category handles}
+    DealerRow:
+      type: object
+      properties:
+        row: {type: integer}
+        code: {type: [string, 'null']}
+        name: {type: string}
+        phone: {type: [string, 'null']}
+        whatsapp: {oneOf: [{type: string}, {type: boolean, enum: [true]}, {type: 'null'}], description: A number, or true for the same as phone}
+        showPhone: {type: boolean, description: True only with the dealer's consent}
+        region: {type: string}
+        district: {type: [string, 'null']}
+        area: {type: [string, 'null']}
+        landmark: {type: [string, 'null']}
+        address: {type: [string, 'null']}
+        lat: {type: [number, 'null']}
+        lng: {type: [number, 'null']}
+        openingHours: {$ref: '#/components/schemas/OpeningHours'}
+        availability: {$ref: '#/components/schemas/Availability'}
+        active: {type: boolean}
+    Dealer:
+      type: object
+      properties:
+        id: {type: string}
+        marketCode: {type: string}
+        code: {type: [string, 'null']}
+        slug: {type: string}
+        name: {type: string}
+        phone: {type: [string, 'null']}
+        whatsapp: {type: [string, 'null']}
+        phoneConsent: {type: string, enum: ['yes', 'no', unknown]}
+        region: {type: string}
+        district: {type: [string, 'null']}
+        area: {type: [string, 'null']}
+        landmark: {type: [string, 'null']}
+        address: {type: [string, 'null']}
+        location:
+          type: [object, 'null']
+          properties:
+            lat: {type: number}
+            lng: {type: number}
+            source: {type: string}
+        openingHours: {$ref: '#/components/schemas/OpeningHours'}
+        availability: {type: object, additionalProperties: true}
+        active: {type: boolean}
+        reachable: {type: boolean}
+        isSelf: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DealerImport:
+      type: object
+      properties:
+        importId: {type: string}
+        status: {type: string}
+        expiresAt: {type: string, format: date-time}
+        summary:
+          type: object
+          properties:
+            rows: {type: integer}
+            create: {type: integer}
+            update: {type: integer}
+            unchanged: {type: integer}
+            deactivate: {type: integer}
+            blocked: {type: integer}
+            phoneShownToShoppers: {type: integer}
+            notReachable: {type: integer}
+            noLocation: {type: integer}
+        create: {type: array, items: {type: object, additionalProperties: true}}
+        update: {type: array, items: {type: object, additionalProperties: true}}
+        unchanged: {type: array, items: {type: object, additionalProperties: true}}
+        deactivate: {type: array, items: {type: object, additionalProperties: true}}
+        blocked: {type: array, items: {type: object, additionalProperties: true}}
+        warnings: {type: array, items: {type: object, additionalProperties: true}}
+        result: {type: [object, 'null'], additionalProperties: true}
+    StoreSettings:
+      type: object
+      properties:
+        checkoutMode: {type: string, enum: [pay, dealer, both]}
+        bothModeFirst: {type: string, enum: [pay, dealer]}
+        dealerContacts: {type: string, enum: [public, after_request]}
+        dealerSearchRadiusKm: {type: integer}
+        helpPhone: {type: [string, 'null']}
+        requestLanguage: {type: object, additionalProperties: {type: string, enum: [en, sw]}}
+        inventoryModeDefault: {type: string, enum: [managed, unmanaged]}
+        dealerSmsDailyCap: {type: integer}
+        metaCapi:
+          type: object
+          readOnly: true
+          description: Meta Conversions API setting. Read only for agents (no token is ever returned).
+          additionalProperties: true
+    PublicDealer:
+      type: object
+      properties:
+        id: {type: string}
+        slug: {type: string}
+        name: {type: string}
+        region: {type: string}
+        district: {type: [string, 'null']}
+        area: {type: [string, 'null']}
+        landmark: {type: [string, 'null']}
+        address: {type: [string, 'null']}
+        location: {type: [object, 'null'], additionalProperties: true}
+        distanceKm: {type: [number, 'null']}
+        openNow: {type: [boolean, 'null']}
+        closesAt: {type: [string, 'null']}
+        opensAt: {type: [string, 'null']}
+        hoursGiven: {type: boolean}
+        stocked:
+          type: object
+          properties:
+            count: {type: integer}
+            of: {type: integer}
+            missing: {type: array, items: {type: string}}
+        phone: {type: string, description: Only when the store shows contacts and the dealer consented}
+        whatsapp: {type: string}
+        directionsUrl: {type: string, format: uri}
+    NearbyDealers:
+      type: object
+      properties:
+        market: {type: string}
+        origin: {type: [object, 'null'], additionalProperties: true}
+        radiusKm: {type: integer}
+        withinRadius: {type: boolean}
+        full: {type: array, items: {$ref: '#/components/schemas/PublicDealer'}}
+        partial: {type: array, items: {$ref: '#/components/schemas/PublicDealer'}}
+        total: {type: integer}
+        emptyState: {type: [object, 'null'], additionalProperties: true}
+    PurchaseRequestCreate:
+      type: object
+      required: [clientRequestId, dealerId, items, customerName, customerPhone]
+      properties:
+        clientRequestId: {type: string, format: uuid}
+        market: {type: string}
+        dealerId: {type: string}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            type: object
+            required: [variantId, quantity]
+            properties:
+              variantId: {type: string}
+              quantity: {type: integer, minimum: 1, maximum: 99}
+        customerName: {type: string, maxLength: 80}
+        customerPhone: {type: string}
+        location: {type: object, additionalProperties: true, description: '{ lat, lng } or { region, area }'}
+        source: {type: object, additionalProperties: {type: [string, 'null']}, description: 'utm fields, fbclid, gclid, referrer, landingPath, fbc, fbp, userAgent, eventSourceUrl (https only)'}
+    PurchaseRequestCreated:
+      type: object
+      properties:
+        id: {type: string}
+        reference: {type: string, example: MJ-R-1042}
+        status: {type: string}
+        createdAt: {type: string, format: date-time}
+        market: {type: string}
+        currency: {type: string}
+        items: {type: array, items: {type: object, additionalProperties: true}}
+        total: {type: number}
+        allItemsStocked: {type: boolean}
+        dealer: {type: object, additionalProperties: true}
+        handoff:
+          type: object
+          properties:
+            mode: {type: string, enum: [whatsapp, call, dealer_will_call]}
+            whatsappUrl: {type: string}
+            callUrl: {type: string}
+        message: {type: string}
+        dealerNotified: {type: string}
+        shopperToken: {type: string, description: Returned once; send as Bearer to read the request}
   securitySchemes:
     customerBearer:
       type: http
       scheme: bearer
+    agentKey:
+      type: http
+      scheme: bearer
+      description: 'Brand store agent key, mak_live_<keyId>_<secret> (mak_test_ on staging). Obtained once through /v1/agent-connect after the store owner approves. Checked on every request; the owner can revoke it at any time. Expires after 90 days.'
+    shopperToken:
+      type: http
+      scheme: bearer
+      description: The shopperToken returned once by createPurchaseRequest.
